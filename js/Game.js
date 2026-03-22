@@ -11,8 +11,8 @@ export class Game {
     this.isGameOver = false;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xff7e67);
-    this.scene.fog = new THREE.FogExp2(0xff7e67, 0.007);
+    this.scene.background = new THREE.Color(0x0a0a1a);
+    this.scene.fog = new THREE.FogExp2(0x0a0a1a, 0.007);
 
     this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
     
@@ -43,13 +43,13 @@ export class Game {
     const ambientLight = new THREE.AmbientLight(0x404060, 1.5);
     this.scene.add(ambientLight);
 
-    this.gridHelper = new THREE.GridHelper(1000, 50, 0xffd369, 0xffd369);
+    this.gridHelper = new THREE.GridHelper(1000, 50, 0x00f3ff, 0x00f3ff);
     this.gridHelper.position.y = -18;
     this.scene.add(this.gridHelper);
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(1000, 1000),
-      new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: 0x0f0f1a, roughness: 0.9 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -18.2;
@@ -74,10 +74,17 @@ export class Game {
   }
 
   _gameOver() {
+    if (this.isGameOver) return;
     this.isPlaying = false;
     this.isGameOver = true;
     this.input.setPlaying(false);
-    this.ui.showGameOver(this.score);
+    
+    // Crash juice - bump bird up and spin it
+    this.bird.velY = 20; 
+    
+    setTimeout(() => {
+      this.ui.showGameOver(this.score);
+    }, 1000); // Show UI after a 1 second death animation
   }
 
   _onResize() {
@@ -92,11 +99,14 @@ export class Game {
     const now = performance.now();
 
     if (!this.isGameOver) {
-      this.gridHelper.position.x -= this.wallManager.wallSpeed * dt;
-      if (this.gridHelper.position.x < -50) this.gridHelper.position.x = 0;
+      this.gridHelper.position.x -= this.wallManager.currentSpeed * dt;
+      // Wrap exactly at -20 (the width of one grid square: 1000 / 50 = 20)
+      if (this.gridHelper.position.x <= -20) {
+        this.gridHelper.position.x += 20;
+      }
     }
 
-    if (!this.isPlaying) {
+    if (!this.isPlaying && !this.isGameOver) {
       // Cinematic idle pan
       this.camera.position.x = this.bird.group.position.x - 30;
       this.camera.position.y = 12;
@@ -106,13 +116,30 @@ export class Game {
       return;
     }
 
+    if (this.isGameOver) {
+      // Death animation loop
+      this.bird.velY += this.bird.gravity * dt;
+      this.bird.group.position.y += this.bird.velY * dt;
+      this.bird.group.rotation.x += 10 * dt;
+      this.bird.group.rotation.y += 15 * dt;
+      this.bird.group.rotation.z += 8 * dt;
+      
+      this.camera.position.y += (this.bird.group.position.y - this.camera.position.y) * 2 * dt;
+      this.camera.lookAt(this.bird.group.position.x, this.bird.group.position.y, this.bird.group.position.z);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
     // Input handling
     if (this.input.consumeFlap()) {
       this.bird.flap();
     }
 
+    // Dynamic difficulty
+    const difficultyMultiplier = 1 + (this.score * 0.05);
+
     // Update bird
-    this.bird.update(dt, this.input, time);
+    this.bird.update(dt, this.input, time, difficultyMultiplier);
 
     // Floor/Ceiling collision
     if (this.bird.group.position.y < -16 || this.bird.group.position.y > 60) {
@@ -126,6 +153,7 @@ export class Game {
       this.bird.group.position.x, 
       this.bird.group.position.y, 
       this.bird.group.position.z,
+      this.score,
       () => {
         this.score++;
         this.ui.updateScore(this.score);

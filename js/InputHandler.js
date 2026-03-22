@@ -23,14 +23,19 @@ export class InputHandler {
   _initEvents() {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' || e.code === 'ArrowUp') {
-        e.preventDefault();
-        if (this.isPlaying && !this.keys.up) {
-          this.flapTriggered = true;
+        if (this.isPlaying) {
+          e.preventDefault();
+          if (!this.keys.up) {
+            this.flapTriggered = true;
+          }
+          this.keys.up = true;
         }
-        this.keys.up = true;
       }
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.keys.left = true;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') this.keys.right = true;
+      
+      if (this.isPlaying) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') this.keys.right = true;
+      }
     });
 
     window.addEventListener('keyup', (e) => {

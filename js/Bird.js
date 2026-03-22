@@ -61,14 +61,16 @@ export class Bird {
     this.velY = this.flapForce;
   }
 
-  update(dt, input, time) {
+  update(dt, input, time, difficultyMultiplier = 1) {
     // Y Axis (Gravity)
     this.velY += this.gravity * dt;
     this.group.position.y += this.velY * dt;
 
-    // Z Axis (Steering)
-    if (input.keys.left) this.velZ -= this.zAccel * dt;
-    if (input.keys.right) this.velZ += this.zAccel * dt;
+    // Z Axis (Steering) - Scale acceleration with difficulty
+    const currentZAccel = this.zAccel * difficultyMultiplier;
+
+    if (input.keys.left) this.velZ -= currentZAccel * dt;
+    if (input.keys.right) this.velZ += currentZAccel * dt;
     
     // Friction
     this.velZ -= this.velZ * this.zFriction * dt;

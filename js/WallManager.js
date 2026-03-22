@@ -5,10 +5,13 @@ export class WallManager {
     this.scene = scene;
     this.walls = [];
     
-    this.wallInterval = 1800; // ms
-    this.wallSpeed = 45.0;
+    this.baseWallInterval = 1800; // ms
+    this.baseWallSpeed = 45.0;
     this.holeRadius = 14;
     this.nextWallTime = 0;
+    
+    this.currentSpeed = this.baseWallSpeed;
+    this.currentInterval = this.baseWallInterval;
 
     this.wallMat = new THREE.MeshStandardMaterial({ 
       color: 0x1a1a2e, 
@@ -19,17 +22,24 @@ export class WallManager {
     });
 
     this.ringMat = new THREE.MeshStandardMaterial({ 
-      color: 0x00b4d8, 
-      emissive: 0x00b4d8, 
-      emissiveIntensity: 1.5,
+      color: 0x00f3ff, 
+      emissive: 0x00f3ff, 
+      emissiveIntensity: 1.8,
       roughness: 0.2
     });
   }
 
   reset(now) {
-    this.walls.forEach(w => this.scene.remove(w));
+    this.walls.forEach(w => {
+      w.children.forEach(mesh => {
+        if (mesh.geometry) mesh.geometry.dispose();
+      });
+      this.scene.remove(w);
+    });
     this.walls = [];
     this.nextWallTime = now + 1000;
+    this.currentSpeed = this.baseWallSpeed;
+    this.currentInterval = this.baseWallInterval;
   }
 
   _spawnWall() {
@@ -70,15 +80,20 @@ export class WallManager {
     this.walls.push(group);
   }
 
-  update(dt, now, birdX, birdY, birdZ, scoreCallback, crashCallback) {
+  update(dt, now, birdX, birdY, birdZ, score, scoreCallback, crashCallback) {
+    // Dynamic difficulty: Increase speed and reduce spawn interval as score goes up
+    const difficultyMultiplier = 1 + (score * 0.05); // 5% faster per score
+    this.currentSpeed = this.baseWallSpeed * difficultyMultiplier;
+    this.currentInterval = Math.max(800, this.baseWallInterval / difficultyMultiplier);
+
     if (now > this.nextWallTime) {
       this._spawnWall();
-      this.nextWallTime = now + this.wallInterval;
+      this.nextWallTime = now + this.currentInterval;
     }
 
     for (let i = this.walls.length - 1; i >= 0; i--) {
       const wall = this.walls[i];
-      wall.position.x -= this.wallSpeed * dt;
+      wall.position.x -= this.currentSpeed * dt;
 
       // Score
       if (wall.position.x < birdX && !wall.userData.scored) {
@@ -86,8 +101,11 @@ export class WallManager {
         scoreCallback();
       }
 
-      // Remove
+      // Remove and proper memory cleanup
       if (wall.position.x < -60) {
+        wall.children.forEach(mesh => {
+          if (mesh.geometry) mesh.geometry.dispose();
+        });
         this.scene.remove(wall);
         this.walls.splice(i, 1);
         continue;
